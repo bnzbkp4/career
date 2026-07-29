@@ -37,4 +37,9 @@ class CalculatorTest {
         assertEquals(5, calculator.max(3, 5));
         assertEquals(5, calculator.max(5, 5));
     }
+
+    @Test
+    void multiplyMultipliesTwoNumbers() {
+        assertEquals(6, calculator.multiply(2, 3));
+    }
 }

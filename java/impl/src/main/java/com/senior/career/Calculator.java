@@ -20,4 +20,8 @@ public class Calculator {
         }
         return b;
     }
+
+    public int multiply(int a, int b) {
+        return a * b;
+    }
 }
