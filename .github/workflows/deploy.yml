@@ -1,0 +1,71 @@
+name: Deploy
+
+# Equivalente ao stage: deploy
+# Original incluía 3 flows: deploy/leaf, deploy/homologx, deploy/prod.
+# Aqui isso vira 3 jobs sequenciais usando GitHub Environments:
+#   leaf    -> deploy automático (ambiente de desenvolvimento/feature)
+#   homolog -> deploy automático após leaf, com aprovação manual (configurar
+#              "required reviewers" no ambiente "homolog" em Settings > Environments)
+#   prod    -> deploy manual, com aprovação obrigatória (configurar
+#              "required reviewers" no ambiente "prod")
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Tag/versão a ser implantada (ex: v1.2.3)"
+        required: true
+        type: string
+
+jobs:
+  # ---------------------------------------------------------------
+  # deploy: leaf
+  # ---------------------------------------------------------------
+  deploy_leaf:
+    name: deploy (leaf)
+    runs-on: ubuntu-latest
+    environment:
+      name: leaf
+      url: https://leaf.career.example.com
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.version }}
+      - name: Deploy para leaf
+        run: |
+          echo "TODO: comando real de deploy para o ambiente leaf"
+
+  # ---------------------------------------------------------------
+  # deploy: homolog
+  # ---------------------------------------------------------------
+  deploy_homolog:
+    name: deploy (homolog)
+    needs: deploy_leaf
+    runs-on: ubuntu-latest
+    environment:
+      name: homolog
+      url: https://homolog.career.example.com
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.version }}
+      - name: Deploy para homolog
+        run: |
+          echo "TODO: comando real de deploy para o ambiente homolog"
+
+  # ---------------------------------------------------------------
+  # deploy: prod
+  # ---------------------------------------------------------------
+  deploy_prod:
+    name: deploy (prod)
+    needs: deploy_homolog
+    runs-on: ubuntu-latest
+    environment:
+      name: prod
+      url: https://career.example.com
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.version }}
+      - name: Deploy para prod
+        run: |
+          echo "TODO: comando real de deploy para o ambiente prod"

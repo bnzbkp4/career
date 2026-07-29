@@ -1,0 +1,100 @@
+name: Release
+
+# Equivalente aos stages: pre-release, release
+# Original disparava via botão "one-click" no GitLab (release_major/minor/patch
+# rodando senior-ci/java/sdl/ci.sh -r <bump>). Aqui isso vira um workflow manual
+# (workflow_dispatch) com escolha do tipo de bump.
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Tipo de release"
+        required: true
+        type: choice
+        options: [major, minor, patch]
+        default: patch
+
+permissions:
+  contents: write
+
+env:
+  JAVA_VERSION: "17"
+
+jobs:
+  # ---------------------------------------------------------------
+  # stage: pre-release (valida branch, roda suíte completa antes de liberar)
+  # ---------------------------------------------------------------
+  pre_release:
+    name: pre-release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+      - name: Build + testes completos antes do release
+        run: mvn -B verify
+
+  # ---------------------------------------------------------------
+  # stage: release (release_major / release_minor / release_patch)
+  # ---------------------------------------------------------------
+  release:
+    name: "release (${{ github.event.inputs.bump }})"
+    needs: pre_release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+
+      - name: Configurar git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Bump de versão - major
+        if: github.event.inputs.bump == 'major'
+        run: |
+          mvn -B build-helper:parse-version versions:set \
+            -DnewVersion='${parsedVersion.nextMajorVersion}.0.0' versions:commit
+
+      - name: Bump de versão - minor
+        if: github.event.inputs.bump == 'minor'
+        run: |
+          mvn -B build-helper:parse-version versions:set \
+            -DnewVersion='${parsedVersion.majorVersion}.${parsedVersion.nextMinorVersion}.0' versions:commit
+
+      - name: Bump de versão - patch
+        if: github.event.inputs.bump == 'patch'
+        run: |
+          mvn -B build-helper:parse-version versions:set \
+            -DnewVersion='${parsedVersion.majorVersion}.${parsedVersion.minorVersion}.${parsedVersion.nextIncrementalVersion}' versions:commit
+
+      - name: Ler nova versão
+        id: bump
+        run: |
+          NEW=$(mvn -q -Dexec.executable=echo -Dexec.args='${project.version}' --non-recursive org.codehaus.mojo:exec-maven-plugin:3.1.0:exec)
+          echo "Nova versão: $NEW"
+          echo "version=$NEW" >> "$GITHUB_OUTPUT"
+
+      - name: Commit + tag
+        run: |
+          git add -A
+          git commit -m "release: v${{ steps.bump.outputs.version }}"
+          git tag "v${{ steps.bump.outputs.version }}"
+          git push origin HEAD --tags
+
+      - name: Criar GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: "v${{ steps.bump.outputs.version }}"
+          generate_release_notes: true

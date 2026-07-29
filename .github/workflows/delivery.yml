@@ -1,0 +1,61 @@
+name: Delivery
+
+# Equivalente aos stages: delivery, publish
+# Dispara quando uma GitHub Release é publicada (criada pelo workflow release.yml)
+on:
+  release:
+    types: [published]
+
+env:
+  JAVA_VERSION: "17"
+
+jobs:
+  # ---------------------------------------------------------------
+  # stage: delivery (build final do artefato + anexar à release)
+  # ---------------------------------------------------------------
+  delivery:
+    name: delivery
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+      - name: Build final
+        run: mvn -B -DskipTests package
+      - name: Anexar artefato à release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.release.tag_name }}
+          files: "**/target/*.jar"
+
+  # ---------------------------------------------------------------
+  # stage: publish (publicar pacote/imagem)
+  # ---------------------------------------------------------------
+  publish:
+    name: publish
+    needs: delivery
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+          server-id: github
+          server-username: GITHUB_ACTOR
+          server-password: GITHUB_TOKEN
+      - name: Publicar pacote no GitHub Packages
+        run: mvn -B -DskipTests deploy
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
